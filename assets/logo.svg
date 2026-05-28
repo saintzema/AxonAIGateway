@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#0a0f1e;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0d1a35;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="hexGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#00d4ff;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0066ff;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="innerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#001a3d;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#00122e;stop-opacity:1" />
+    </linearGradient>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="softGlow">
+      <feGaussianBlur stdDeviation="8" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background circle -->
+  <circle cx="300" cy="300" r="290" fill="url(#bgGrad)"/>
+
+  <!-- Outer hexagon ring glow -->
+  <polygon points="300,72 490,186 490,414 300,528 110,414 110,186"
+           fill="none" stroke="url(#hexGrad)" stroke-width="3" opacity="0.3" filter="url(#softGlow)"/>
+
+  <!-- Outer hexagon border -->
+  <polygon points="300,80 482,190 482,410 300,520 118,410 118,190"
+           fill="url(#innerGrad)" stroke="url(#hexGrad)" stroke-width="2.5" opacity="0.9"/>
+
+  <!-- Inner hexagon decorative -->
+  <polygon points="300,130 440,210 440,370 300,450 160,370 160,210"
+           fill="none" stroke="url(#hexGrad)" stroke-width="1" opacity="0.25"/>
+
+  <!-- Network node lines (routing visualization) -->
+  <!-- Center to edges -->
+  <line x1="300" y1="300" x2="300" y2="155" stroke="#00d4ff" stroke-width="1.5" opacity="0.4"/>
+  <line x1="300" y1="300" x2="430" y2="227" stroke="#00d4ff" stroke-width="1.5" opacity="0.4"/>
+  <line x1="300" y1="300" x2="430" y2="373" stroke="#00d4ff" stroke-width="1.5" opacity="0.4"/>
+  <line x1="300" y1="300" x2="300" y2="445" stroke="#00d4ff" stroke-width="1.5" opacity="0.4"/>
+  <line x1="300" y1="300" x2="170" y2="373" stroke="#00d4ff" stroke-width="1.5" opacity="0.4"/>
+  <line x1="300" y1="300" x2="170" y2="227" stroke="#00d4ff" stroke-width="1.5" opacity="0.4"/>
+
+  <!-- Edge nodes -->
+  <circle cx="300" cy="155" r="8" fill="#00d4ff" opacity="0.8" filter="url(#glow)"/>
+  <circle cx="430" cy="227" r="8" fill="#00d4ff" opacity="0.8" filter="url(#glow)"/>
+  <circle cx="430" cy="373" r="8" fill="#00d4ff" opacity="0.8" filter="url(#glow)"/>
+  <circle cx="300" cy="445" r="8" fill="#00d4ff" opacity="0.8" filter="url(#glow)"/>
+  <circle cx="170" cy="373" r="8" fill="#00d4ff" opacity="0.8" filter="url(#glow)"/>
+  <circle cx="170" cy="227" r="8" fill="#00d4ff" opacity="0.8" filter="url(#glow)"/>
+
+  <!-- Central "A" letterform for Axon -->
+  <!-- Main A body -->
+  <polygon points="300,180 355,340 342,340 300,218 258,340 245,340"
+           fill="url(#hexGrad)" filter="url(#glow)"/>
+  <!-- A crossbar -->
+  <rect x="265" y="285" width="70" height="13" rx="3" fill="url(#hexGrad)" filter="url(#glow)"/>
+
+  <!-- Center hub dot -->
+  <circle cx="300" cy="300" r="14" fill="url(#hexGrad)" filter="url(#softGlow)"/>
+  <circle cx="300" cy="300" r="7" fill="#ffffff" opacity="0.9"/>
+
+  <!-- Corner circuit dots -->
+  <circle cx="300" cy="520" r="5" fill="#0066ff" opacity="0.5"/>
+  <circle cx="118" cy="410" r="4" fill="#0066ff" opacity="0.4"/>
+  <circle cx="118" cy="190" r="4" fill="#0066ff" opacity="0.4"/>
+  <circle cx="300" cy="80"  r="5" fill="#0066ff" opacity="0.5"/>
+  <circle cx="482" cy="190" r="4" fill="#0066ff" opacity="0.4"/>
+  <circle cx="482" cy="410" r="4" fill="#0066ff" opacity="0.4"/>
+</svg>

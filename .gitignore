@@ -1,0 +1,24 @@
+# Binaries
+axon-gateway
+*.exe
+
+# Build output
+/dist/
+/bin/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
+
+# Go
+vendor/

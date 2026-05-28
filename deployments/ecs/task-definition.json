@@ -1,0 +1,52 @@
+{
+  "family": "axon-gateway",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/axon-gateway-task-role",
+  "containerDefinitions": [
+    {
+      "name": "axon-gateway",
+      "image": "ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/axon-gateway:latest",
+      "portMappings": [
+        {
+          "containerPort": 8080,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        { "name": "PORT", "value": "8080" },
+        { "name": "AXON_ENV", "value": "production" },
+        { "name": "AXON_BEDROCK_ENABLED", "value": "true" },
+        { "name": "AWS_REGION", "value": "us-east-1" },
+        { "name": "AXON_CACHE_ENABLED", "value": "true" },
+        { "name": "AXON_RATE_LIMIT_ENABLED", "value": "true" },
+        { "name": "AXON_COST_TRACKING_ENABLED", "value": "true" }
+      ],
+      "secrets": [
+        { "name": "DATABASE_URL", "valueFrom": "arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:axon/database-url" },
+        { "name": "REDIS_URL", "valueFrom": "arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:axon/redis-url" },
+        { "name": "AXON_MASTER_KEY", "valueFrom": "arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:axon/master-key" },
+        { "name": "AXON_OPENAI_API_KEY", "valueFrom": "arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:axon/openai-key" },
+        { "name": "AXON_ANTHROPIC_API_KEY", "valueFrom": "arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:axon/anthropic-key" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/axon-gateway",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "ecs"
+        }
+      },
+      "healthCheck": {
+        "command": ["CMD-SHELL", "wget -qO- http://localhost:8080/healthz || exit 1"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 10
+      }
+    }
+  ]
+}
