@@ -10,6 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
 	"github.com/axonai/gateway/config"
 	"github.com/axonai/gateway/internal/models"
 )
@@ -44,7 +48,7 @@ func NewManager(cfg *config.Config) *Manager {
 		m.providers["gemini"] = &GeminiProvider{cfg: cfg, client: client}
 	}
 	if cfg.BedrockEnabled {
-		m.providers["bedrock"] = &BedrockProvider{cfg: cfg}
+		m.providers["bedrock"] = &BedrockProvider{cfg: cfg, client: newBedrockClient(cfg)}
 	}
 	return m
 }
@@ -275,18 +279,120 @@ func (p *GeminiProvider) ChatStream(ctx context.Context, req *models.ChatComplet
 // ─── Bedrock Provider ─────────────────────────────────────────────────────────
 
 type BedrockProvider struct {
-	cfg *config.Config
+	cfg    *config.Config
+	client *bedrockruntime.Client
+}
+
+func newBedrockClient(cfg *config.Config) *bedrockruntime.Client {
+	var opts []func(*awsconfig.LoadOptions) error
+	opts = append(opts, awsconfig.WithRegion(cfg.AWSRegion))
+
+	if cfg.AWSAccessKeyID != "" && cfg.AWSSecretAccessKey != "" {
+		opts = append(opts, awsconfig.WithCredentialsProvider(
+			credentials.NewStaticCredentialsProvider(cfg.AWSAccessKeyID, cfg.AWSSecretAccessKey, ""),
+		))
+	}
+
+	awsCfg, err := awsconfig.LoadDefaultConfig(context.Background(), opts...)
+	if err != nil {
+		return nil
+	}
+	return bedrockruntime.NewFromConfig(awsCfg)
 }
 
 func (p *BedrockProvider) Name() string    { return "bedrock" }
-func (p *BedrockProvider) Available() bool { return p.cfg.BedrockEnabled }
+func (p *BedrockProvider) Available() bool { return p.cfg.BedrockEnabled && p.client != nil }
 
 func (p *BedrockProvider) Chat(ctx context.Context, req *models.ChatCompletionRequest) (*models.ChatCompletionResponse, error) {
-	// Uses AWS SDK — boto3-equivalent in Go via aws-sdk-go-v2
-	// Implementation calls bedrock-runtime InvokeModel
-	return nil, fmt.Errorf("bedrock: configure AWS credentials on the host for automatic credential chain")
+	modelID := req.Model
+	if modelID == "" {
+		modelID = "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+	}
+
+	maxTokens := 4096
+	if req.MaxTokens != nil {
+		maxTokens = *req.MaxTokens
+	}
+
+	bedrockReq := map[string]any{
+		"anthropic_version": "bedrock-2023-05-31",
+		"max_tokens":        maxTokens,
+		"messages":          req.Messages,
+	}
+	if req.Temperature != nil {
+		bedrockReq["temperature"] = *req.Temperature
+	}
+
+	body, err := json.Marshal(bedrockReq)
+	if err != nil {
+		return nil, fmt.Errorf("bedrock: marshal request: %w", err)
+	}
+
+	out, err := p.client.InvokeModel(ctx, &bedrockruntime.InvokeModelInput{
+		ModelId:     aws.String(modelID),
+		Body:        body,
+		ContentType: aws.String("application/json"),
+		Accept:      aws.String("application/json"),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("bedrock InvokeModel: %w", err)
+	}
+
+	var raw map[string]any
+	if err := json.Unmarshal(out.Body, &raw); err != nil {
+		return nil, fmt.Errorf("bedrock: decode response: %w", err)
+	}
+
+	content := ""
+	if contentArr, ok := raw["content"].([]any); ok && len(contentArr) > 0 {
+		if c, ok := contentArr[0].(map[string]any); ok {
+			content, _ = c["text"].(string)
+		}
+	}
+
+	usage := models.Usage{}
+	if u, ok := raw["usage"].(map[string]any); ok {
+		if v, ok := u["input_tokens"].(float64); ok {
+			usage.PromptTokens = int(v)
+		}
+		if v, ok := u["output_tokens"].(float64); ok {
+			usage.CompletionTokens = int(v)
+		}
+		usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
+	}
+
+	return &models.ChatCompletionResponse{
+		ID:     fmt.Sprintf("chatcmpl-%d", time.Now().UnixNano()),
+		Object: "chat.completion",
+		Model:  modelID,
+		Choices: []models.Choice{{
+			Index:        0,
+			Message:      models.ChatMessage{Role: "assistant", Content: content},
+			FinishReason: "stop",
+		}},
+		Usage: usage,
+	}, nil
 }
 
 func (p *BedrockProvider) ChatStream(ctx context.Context, req *models.ChatCompletionRequest, w io.Writer) error {
-	return fmt.Errorf("bedrock streaming: use InvokeModelWithResponseStream")
+	resp, err := p.Chat(ctx, req)
+	if err != nil {
+		return err
+	}
+	if len(resp.Choices) == 0 {
+		return nil
+	}
+	content := ""
+	if s, ok := resp.Choices[0].Message.Content.(string); ok {
+		content = s
+	}
+	chunk := map[string]any{
+		"choices": []map[string]any{{
+			"delta":         map[string]any{"role": "assistant", "content": content},
+			"finish_reason": "stop",
+		}},
+	}
+	b, _ := json.Marshal(chunk)
+	fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", b)
+	return nil
 }
